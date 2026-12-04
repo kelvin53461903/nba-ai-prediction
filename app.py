@@ -152,26 +152,7 @@ def _disabled_ledger(game, ts, p, hp, ap):
         db.execute('INSERT OR IGNORE INTO predictions VALUES(?,?,?,?,?,?,?,?,NULL)',tuple(row.values()))
 
 def ledger_results(rows):
-    cols=['id','tip','captured','home','away','probability','hp','ap','actual']
-    if cloud_config():
-        records=[]
-        for offset in range(0,100000,500):
-            page=cloud_request('GET',params={'select':'*','order':'id.asc','limit':500,'offset':offset}).json(); records.extend(page)
-            if len(page)<500: break
-        else: raise ValueError('雲端紀錄超過讀取上限')
-        pending={r['id'] for r in records if r.get('actual') is None}
-        for g in rows:
-            if g.get('id') in pending and final(g) and g.get('home_team_score') and g.get('visitor_team_score'):
-                actual=int(g['home_team_score']>g['visitor_team_score']); cloud_request('PATCH',params={'id':'eq.'+str(g['id'])},json={'actual':actual})
-                for r in records:
-                    if r['id']==g['id']: r['actual']=actual; break
-        return pd.DataFrame(records,columns=cols).sort_values('tip',ascending=False)
-    with sqlite3.connect(os.environ.get('NBA_LEDGER','nba_predictions.sqlite'),timeout=10) as db:
-        db.execute('CREATE TABLE IF NOT EXISTS predictions(id INTEGER PRIMARY KEY, tip TEXT, captured TEXT, home TEXT, away TEXT, probability REAL, hp REAL, ap REAL, actual INTEGER)')
-        for g in rows:
-            if final(g) and g.get('home_team_score') and g.get('visitor_team_score'):
-                db.execute('UPDATE predictions SET actual=? WHERE id=?',(int(g['home_team_score']>g['visitor_team_score']),g['id']))
-        return pd.read_sql_query('SELECT * FROM predictions ORDER BY tip DESC',db)
+    return pd.DataFrame(columns=['id','tip','captured','home','away','probability','hp','ap','actual'])
 
 class ProbabilityAdjustedModel:
     """A fitted classifier with a conservative validation-chosen probability shrink."""
@@ -323,7 +304,7 @@ if os.environ.get('NBA_WORKER'):
 # Use Streamlit native theme rather than conflicting global CSS.
 
 st.title('NBA AI Prediction Platform V8.0 Beta')
-st.warning('獨立測試版：沿用原有模型；AXLE 新模型尚未完成正式驗收。永久儲存及正式資料庫接駁停用。')
+st.warning('獨立測試版：沿用原有模型；AXLE 新模型尚未完成正式驗收。永久儲存及正式資料庫接駁停用；盤口公開展示暫停，等待授權核實。')
 st.caption('香港時間｜GitHub Actions 共用歷史資料｜每日賽事預測｜傷兵風險')
 def configured_key():
     for field in ('BDL_API_KEY','BALLDONTLIE_API_KEY'):
@@ -400,7 +381,7 @@ def dashboard():
         if error and page!=labels[0]: st.warning('模型暫不可用：'+error)
     from cloud_accuracy import load, settle, probabilities
     from odds_api import load_snapshot, match_event, best_market, home_spread, total_market
-    public_odds=load_snapshot() if page in (labels[0],labels[6]) else None
+    public_odds=None  # Beta: market data redistribution permission not verified
     cloud_odds=[]
     # The daily prediction page also needs saved Pinnacle spreads.
     # Only the odds page performs settlement; daily predictions read snapshots only.
@@ -483,12 +464,6 @@ def dashboard():
                         try: ledger(g,ts,p,hp,ap)
                         except Exception as e: st.caption('預測紀錄未保存：'+str(e))
                         draws=simulate(hp,ap,model[11],int(g['id']))
-                        with st.expander('10,000 次比分模擬',expanded=True):
-                            lo,hi=np.quantile(draws,[.1,.9],axis=0); total=draws.sum(axis=1); tl,th=np.quantile(total,[.1,.9]); mc=(np.sum(draws[:,0]>draws[:,1])+.5*np.sum(draws[:,0]==draws[:,1]))/len(draws)
-                            st.write(f'主隊比分 80% 模擬區間：{lo[0]:.0f}–{hi[0]:.0f}；客隊：{lo[1]:.0f}–{hi[1]:.0f}')
-                            st.write(f'預測總分：{hp+ap:.1f}；80% 模擬區間 {tl:.0f}–{th:.0f}；模擬主勝率 {mc:.1%}')
-                            counts,edges=np.histogram(total,bins=20); st.bar_chart(pd.DataFrame({"總分":edges[:-1].astype(int),"次數":counts}).set_index("總分"))
-                            st.caption('以歷史測試比分殘差成對抽樣；非保證覆蓋率，模擬勝率獨立於分類模型。')
                         st.markdown('**AI 全場大小分 Over／Under 機率**')
                         ou_quote = None
                         if public_odds:
@@ -627,6 +602,6 @@ def dashboard():
             st.caption('Elo 初始1500、K=20、主場優勢65；設定未獨立調優。')
     if page==labels[6]:
         from odds_api import render
-        render(games, public_odds, HK)
+        st.info('Beta 盤口資料授權尚未核實，暫停公開展示。')
 
 dashboard()
