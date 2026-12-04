@@ -1,0 +1,32 @@
+name: V7.9.1 Rebuild Smoke
+on:
+  push:
+    branches: [v7.9.1-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile app_rebuild.py api_cache.py odds_api.py cloud_accuracy.py
+      - name: Offline Streamlit startup
+        run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          from unittest.mock import patch
+          with patch('requests.sessions.Session.request', side_effect=AssertionError('Unexpected network call')):
+              app = AppTest.from_file('app_rebuild.py').run(timeout=60)
+              assert not app.exception, app.exception
+              assert any('REBUILD' in t.value for t in app.title)
+              assert any('API Key' in t.value for t in app.info)
+          print('PASS: offline startup, missing-key handling, no network calls')
+          PY
