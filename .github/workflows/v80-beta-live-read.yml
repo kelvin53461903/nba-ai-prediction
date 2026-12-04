@@ -1,0 +1,33 @@
+name: V8.0 Beta live read regression
+on:
+  push:
+    branches: [v8.0-beta]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  public-read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import gzip, json, requests
+          from datetime import datetime, timezone
+          now=datetime.now(timezone.utc)
+          season=now.year if now.month>=9 else now.year-1
+          base='https://raw.githubusercontent.com/kelvin53461903/nba-ai-prediction/main/data/'
+          r=requests.get(base+f'history_{season}.json.gz',timeout=30); r.raise_for_status()
+          obj=json.loads(gzip.decompress(r.content))
+          assert obj['season']==season and len(obj['games'])>=200
+          age=(now-datetime.fromisoformat(obj['updated'].replace('Z','+00:00'))).total_seconds()
+          assert 0<=age<=36*3600, 'stale history'
+          r=requests.get(base+'odds_latest.json',timeout=30); r.raise_for_status()
+          odds=r.json(); assert isinstance(odds['events'],list)
+          print('PUBLIC_READ PASS',len(obj['games']),len(odds['events']))
+          PY

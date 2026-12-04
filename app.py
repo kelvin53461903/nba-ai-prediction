@@ -19,7 +19,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.metrics import accuracy_score, mean_absolute_error, brier_score_loss
 
-if not os.environ.get('NBA_WORKER'): st.set_page_config(page_title='NBA AI V7.8 AUTO ODDS API', page_icon='🏀', layout='wide')
+if not os.environ.get('NBA_WORKER'): st.set_page_config(page_title='NBA AI V8.0 Beta', page_icon='🏀', layout='wide')
 HK=ZoneInfo('Asia/Hong_Kong')
 BASE='https://api.balldontlie.io/v1/'
 NBA_LOGO_IDS = {'ATL': 1610612737, 'BOS': 1610612738, 'BKN': 1610612751, 'CHA': 1610612766, 'CHI': 1610612741, 'CLE': 1610612739, 'DAL': 1610612742, 'DEN': 1610612743, 'DET': 1610612765, 'GSW': 1610612744, 'HOU': 1610612745, 'IND': 1610612754, 'LAC': 1610612746, 'LAL': 1610612747, 'MEM': 1610612763, 'MIA': 1610612748, 'MIL': 1610612749, 'MIN': 1610612750, 'NOP': 1610612740, 'NYK': 1610612752, 'OKC': 1610612760, 'ORL': 1610612753, 'PHI': 1610612755, 'PHX': 1610612756, 'POR': 1610612757, 'SAC': 1610612758, 'SAS': 1610612759, 'TOR': 1610612761, 'UTA': 1610612762, 'WAS': 1610612764}
@@ -122,6 +122,9 @@ def simulate(hp,ap,residuals,seed):
     return draws
 
 def cloud_config():
+    return None  # Beta: never connect to production storage
+
+def _disabled_production_cloud_config():
     try:
         url=os.environ.get('SUPABASE_URL') or st.secrets['SUPABASE_URL']
         key=os.environ.get('SUPABASE_SERVICE_KEY') or st.secrets['SUPABASE_SERVICE_KEY']
@@ -137,6 +140,9 @@ def cloud_request(method, **kwargs):
     return r
 
 def ledger(game, ts, p, hp, ap):
+    return  # Beta: no persistent prediction writes
+
+def _disabled_ledger(game, ts, p, hp, ap):
     captured=datetime.now(HK)
     if captured>=ts or final(game) or game.get('postponed'): return
     row=dict(id=int(game['id']),tip=ts.isoformat(),captured=captured.isoformat(),home=name(game['home_team']),away=name(game['visitor_team']),probability=float(p),hp=float(hp),ap=float(ap))
@@ -146,26 +152,7 @@ def ledger(game, ts, p, hp, ap):
         db.execute('INSERT OR IGNORE INTO predictions VALUES(?,?,?,?,?,?,?,?,NULL)',tuple(row.values()))
 
 def ledger_results(rows):
-    cols=['id','tip','captured','home','away','probability','hp','ap','actual']
-    if cloud_config():
-        records=[]
-        for offset in range(0,100000,500):
-            page=cloud_request('GET',params={'select':'*','order':'id.asc','limit':500,'offset':offset}).json(); records.extend(page)
-            if len(page)<500: break
-        else: raise ValueError('雲端紀錄超過讀取上限')
-        pending={r['id'] for r in records if r.get('actual') is None}
-        for g in rows:
-            if g.get('id') in pending and final(g) and g.get('home_team_score') and g.get('visitor_team_score'):
-                actual=int(g['home_team_score']>g['visitor_team_score']); cloud_request('PATCH',params={'id':'eq.'+str(g['id'])},json={'actual':actual})
-                for r in records:
-                    if r['id']==g['id']: r['actual']=actual; break
-        return pd.DataFrame(records,columns=cols).sort_values('tip',ascending=False)
-    with sqlite3.connect(os.environ.get('NBA_LEDGER','nba_predictions.sqlite'),timeout=10) as db:
-        db.execute('CREATE TABLE IF NOT EXISTS predictions(id INTEGER PRIMARY KEY, tip TEXT, captured TEXT, home TEXT, away TEXT, probability REAL, hp REAL, ap REAL, actual INTEGER)')
-        for g in rows:
-            if final(g) and g.get('home_team_score') and g.get('visitor_team_score'):
-                db.execute('UPDATE predictions SET actual=? WHERE id=?',(int(g['home_team_score']>g['visitor_team_score']),g['id']))
-        return pd.read_sql_query('SELECT * FROM predictions ORDER BY tip DESC',db)
+    return pd.DataFrame(columns=['id','tip','captured','home','away','probability','hp','ap','actual'])
 
 class ProbabilityAdjustedModel:
     """A fitted classifier with a conservative validation-chosen probability shrink."""
@@ -312,12 +299,12 @@ def background_job():
     print('Scheduled run completed; cloud ledger checked.')
 
 if os.environ.get('NBA_WORKER'):
-    background_job()
-    raise SystemExit(0)
+    raise SystemExit('Beta worker disabled')
 
 # Use Streamlit native theme rather than conflicting global CSS.
 
-st.title('NBA AI Prediction Platform')
+st.title('NBA AI Prediction Platform V8.0 Beta')
+st.warning('獨立測試版：沿用原有模型；AXLE 新模型尚未完成正式驗收。永久儲存及正式資料庫接駁停用；盤口公開展示暫停，等待授權核實。')
 st.caption('香港時間｜GitHub Actions 共用歷史資料｜每日賽事預測｜傷兵風險')
 def configured_key():
     for field in ('BDL_API_KEY','BALLDONTLIE_API_KEY'):
@@ -353,9 +340,9 @@ def render_ledger(now):
 def dashboard():
     now=datetime.now(HK); today=now.date(); season=today.year if today.month>=9 else today.year-1
     labels=['每日賽程與預測','傷兵中心','球員搜尋','模型評估','Elo 排名','預測紀錄','公開賠率 API 比較']
-    page=st.radio('功能選擇',labels,index=5,horizontal=True,label_visibility='collapsed')
+    page=st.radio('功能選擇',labels,index=0,horizontal=True,label_visibility='collapsed')
     if page==labels[5]:
-        render_ledger(now); return
+        st.info('Beta 預測紀錄及永久儲存暫停。'); return
     if not key: st.info('請設定 BALLDONTLIE API Key。'); return
     day=st.date_input('比賽日期（香港時間）',today)
     games=[]; updated=''
@@ -394,7 +381,7 @@ def dashboard():
         if error and page!=labels[0]: st.warning('模型暫不可用：'+error)
     from cloud_accuracy import load, settle, probabilities
     from odds_api import load_snapshot, match_event, best_market, home_spread, total_market
-    public_odds=load_snapshot() if page in (labels[0],labels[6]) else None
+    public_odds=None  # Beta: market data redistribution permission not verified
     cloud_odds=[]
     # The daily prediction page also needs saved Pinnacle spreads.
     # Only the odds page performs settlement; daily predictions read snapshots only.
@@ -477,12 +464,6 @@ def dashboard():
                         try: ledger(g,ts,p,hp,ap)
                         except Exception as e: st.caption('預測紀錄未保存：'+str(e))
                         draws=simulate(hp,ap,model[11],int(g['id']))
-                        with st.expander('10,000 次比分模擬',expanded=True):
-                            lo,hi=np.quantile(draws,[.1,.9],axis=0); total=draws.sum(axis=1); tl,th=np.quantile(total,[.1,.9]); mc=(np.sum(draws[:,0]>draws[:,1])+.5*np.sum(draws[:,0]==draws[:,1]))/len(draws)
-                            st.write(f'主隊比分 80% 模擬區間：{lo[0]:.0f}–{hi[0]:.0f}；客隊：{lo[1]:.0f}–{hi[1]:.0f}')
-                            st.write(f'預測總分：{hp+ap:.1f}；80% 模擬區間 {tl:.0f}–{th:.0f}；模擬主勝率 {mc:.1%}')
-                            counts,edges=np.histogram(total,bins=20); st.bar_chart(pd.DataFrame({"總分":edges[:-1].astype(int),"次數":counts}).set_index("總分"))
-                            st.caption('以歷史測試比分殘差成對抽樣；非保證覆蓋率，模擬勝率獨立於分類模型。')
                         st.markdown('**AI 全場大小分 Over／Under 機率**')
                         ou_quote = None
                         if public_odds:
@@ -621,6 +602,6 @@ def dashboard():
             st.caption('Elo 初始1500、K=20、主場優勢65；設定未獨立調優。')
     if page==labels[6]:
         from odds_api import render
-        render(games, public_odds, HK)
+        st.info('Beta 盤口資料授權尚未核實，暫停公開展示。')
 
 dashboard()
