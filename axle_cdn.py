@@ -2,6 +2,7 @@ import csv, json, re, math, hashlib, argparse
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen, Request
+from urllib.error import HTTPError
 
 BASE="https://cdn.nba.com/static/json/"
 def utc(s):
@@ -60,7 +61,13 @@ def main():
         k=historical_key(r)
         if k in index: raise ValueError("Ambiguous historical match")
         index[k]=r
-    schedule,sha=fetch("staticData/scheduleLeagueV2.json")
+    try:
+        schedule,sha=fetch("staticData/scheduleLeagueV2.json")
+    except HTTPError as exc:
+        if exc.code in (401,403,429):
+            Path(args.output).write_text(json.dumps(dict(status="BLOCKED",http_status=exc.code,rows=[],matched_candidates=0,research_only=True),indent=2))
+            raise SystemExit("CDN access blocked; no data admitted; authorized archive required") from None
+        raise
     candidates=[]
     for day in schedule["leagueSchedule"]["gameDates"]:
         for g in day["games"]:
