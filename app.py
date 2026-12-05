@@ -477,12 +477,6 @@ def dashboard():
                         try: ledger(g,ts,p,hp,ap)
                         except Exception as e: st.caption('預測紀錄未保存：'+str(e))
                         draws=simulate(hp,ap,model[11],int(g['id']))
-                        with st.expander('10,000 次比分模擬',expanded=True):
-                            lo,hi=np.quantile(draws,[.1,.9],axis=0); total=draws.sum(axis=1); tl,th=np.quantile(total,[.1,.9]); mc=(np.sum(draws[:,0]>draws[:,1])+.5*np.sum(draws[:,0]==draws[:,1]))/len(draws)
-                            st.write(f'主隊比分 80% 模擬區間：{lo[0]:.0f}–{hi[0]:.0f}；客隊：{lo[1]:.0f}–{hi[1]:.0f}')
-                            st.write(f'預測總分：{hp+ap:.1f}；80% 模擬區間 {tl:.0f}–{th:.0f}；模擬主勝率 {mc:.1%}')
-                            counts,edges=np.histogram(total,bins=20); st.bar_chart(pd.DataFrame({"總分":edges[:-1].astype(int),"次數":counts}).set_index("總分"))
-                            st.caption('以歷史測試比分殘差成對抽樣；非保證覆蓋率，模擬勝率獨立於分類模型。')
                         st.markdown('**AI 全場大小分 Over／Under 機率**')
                         ou_quote = None
                         if public_odds:
