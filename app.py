@@ -335,6 +335,55 @@ def render_ledger(now):
             col.metric(('全部' if n is None else f'近 {n} 天')+'命中率',f'{((subset.probability>=.5)==subset.actual.astype(bool)).mean():.1%}' if len(subset) else '尚無',f'{len(subset)} 場',delta_color='off')
     except Exception as e: st.warning(str(e))
 
+    st.subheader('讓分預測紀錄')
+    st.caption('只顯示已保存的賽前盤口快照；未校準模擬勝率，非投注保證。')
+    if not cloud_config():
+        st.info('尚未設定雲端讓分紀錄。')
+        return
+    try:
+        from cloud_accuracy import load
+        chosen={}
+        for row in load(cloud_config()):
+            try:
+                captured=pd.Timestamp(row['captured'])
+                tip=pd.Timestamp(row['tip'])
+                line=float(row['home_spread'])
+                p=float(row['ai_home_cover'])
+                q=float(row['ai_away_cover'])
+                if captured.tzinfo is None or tip.tzinfo is None or captured>=tip or not np.isfinite([line,p,q]).all() or not (0<=p<=1 and 0<=q<=1 and p+q<=1.000001):
+                    continue
+                gid=int(row['game_id'])
+                if gid not in chosen or captured<chosen[gid][0]:
+                    chosen[gid]=(captured,tip,line,p,q,row)
+            except (KeyError,TypeError,ValueError,OverflowError):
+                continue
+        records=[]; hits=[]; pushes=0
+        for gid,(captured,tip,line,p,q,row) in sorted(chosen.items(),key=lambda item:item[1][1],reverse=True):
+            result='待結算'
+            if row.get('settled') and row.get('actual_home_score') is not None and row.get('actual_away_score') is not None:
+                margin=float(row['actual_home_score'])-float(row['actual_away_score'])+line
+                if margin==0:
+                    result='走盤'; pushes+=1
+                elif p==q:
+                    result='無明確預測方向'
+                else:
+                    hit=(p>q)==(margin>0)
+                    hits.append(hit); result='命中' if hit else '未命中'
+            records.append({'賽事編號':gid,'開賽時間':tip.tz_convert(HK).strftime('%Y-%m-%d %H:%M HKT'),'盤口時間':captured.tz_convert(HK).strftime('%Y-%m-%d %H:%M HKT'),'主隊':row.get('home',''),'客隊':row.get('away',''),'主隊讓分':line,'AI 主隊讓分勝率':p,'AI 客隊讓分勝率':q,'結果':result})
+        c1,c2,c3=st.columns(3)
+        c1.metric('讓分命中率',f'{sum(hits)/len(hits):.1%}' if hits else '尚無')
+        c2.metric('有效結算場數',len(hits))
+        c3.metric('走盤',pushes)
+        if records:
+            frame=pd.DataFrame(records)
+            st.dataframe(frame,hide_index=True,width='stretch',column_config={'AI 主隊讓分勝率':st.column_config.NumberColumn(format='percent'),'AI 客隊讓分勝率':st.column_config.NumberColumn(format='percent')})
+            st.download_button('匯出讓分紀錄',frame.to_csv(index=False).encode('utf-8-sig'),'spread_predictions.csv','text/csv')
+        else:
+            st.info('尚無有效賽前讓分紀錄；不補造歷史盤口。')
+        st.caption('每場採用最早有效快照；走盤、未結算及無明確方向不計入命中率。')
+    except Exception:
+        st.warning('讓分紀錄暫時無法讀取，原有獨贏紀錄不受影響。')
+
 
 @st.fragment(run_every=600 if auto else None)
 def dashboard():
