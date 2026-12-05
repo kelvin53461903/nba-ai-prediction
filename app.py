@@ -402,7 +402,7 @@ def render_ledger(now):
 def dashboard():
     now=datetime.now(HK); today=now.date(); season=today.year if today.month>=9 else today.year-1
     labels=['每日賽程與預測','傷兵中心','球員搜尋','模型評估','Elo 排名','預測紀錄','公開賠率 API 比較']
-    page=st.radio('功能選擇',labels,index=5,horizontal=True,label_visibility='collapsed')
+    page=st.radio('功能選擇',labels[:6],index=5,horizontal=True,label_visibility='collapsed')
     if page==labels[5]:
         render_ledger(now); return
     if not key: st.info('請設定 BALLDONTLIE API Key。'); return
