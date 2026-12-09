@@ -1,0 +1,16 @@
+name: Quarter research offline
+on:
+  push:
+    branches: [quarter-analysis-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_quarter_research
