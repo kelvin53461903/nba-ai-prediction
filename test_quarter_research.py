@@ -1,0 +1,26 @@
+import unittest
+from datetime import datetime, timezone, timedelta
+from quarter_research import parse_game, team_stats, predict
+
+class QuarterTests(unittest.TestCase):
+    def test_validation(self):
+        g=dict(id=1,season=2026,status="Final",datetime="2026-11-01T00:00:00Z",home_team={"id":1},visitor_team={"id":2},home_team_score=100,visitor_team_score=96)
+        for i in range(1,5):
+            g[f"home_q{i}"]=25
+            g[f"visitor_q{i}"]=24
+        self.assertIsNotNone(parse_game(g,2026))
+        g["home_q1"]=None
+        self.assertIsNone(parse_game(g,2026))
+        g["home_q1"]=25
+        g["home_team_score"]=101
+        self.assertIsNone(parse_game(g,2026))
+    def test_cutoff(self):
+        t=datetime(2026,12,1,tzinfo=timezone.utc)
+        rows=[(i,t-timedelta(days=i+1),1,2,(25,)*4,(20,)*4) for i in range(5)]
+        rows.append((99,t,1,2,(99,)*4,(99,)*4))
+        self.assertEqual(team_stats(rows,1,t)["for"],(25,25,25,25,50,50))
+        self.assertEqual(predict(rows,1,2,t),((25,20),)*4)
+        self.assertIsNone(predict(rows[:4],1,2,t))
+
+if __name__=="__main__":
+    unittest.main()
