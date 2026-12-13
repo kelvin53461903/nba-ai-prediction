@@ -1,0 +1,24 @@
+name: Quarter live coverage audit
+on:
+  push:
+    branches: [quarter-analysis-test]
+    paths: [quarter_collect.py, quarter_research.py, quarter_backtest.py, .github/workflows/quarter-live-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quarter-live-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_quarter_research test_quarter_backtest
+      - run: python quarter_collect.py
+        env:
+          BDL_API_KEY: ${{ secrets.BDL_API_KEY }}
