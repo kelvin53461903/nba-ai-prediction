@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -30,5 +32,11 @@ jobs:
           assert not at.exception, at.exception
           assert any('V8.0 Beta' in t.value for t in at.title)
           assert any('API Key' in t.value for t in at.info)
+          radio=next(r for r in at.radio if r.label=='功能選擇')
+          assert '公開賠率 API 比較' not in radio.options
+          radio.set_value('每節走勢（研究）').run()
+          assert not at.exception, at.exception
+          assert any('不提供逐節數據或預測' in t.value for t in at.info)
+          print('BETA_QUARTER_FAIL_CLOSED PASS')
           print('BETA_STARTUP PASS (no API key)')
           PY
