@@ -340,7 +340,12 @@ def render_ledger(now):
 def dashboard():
     now=datetime.now(HK); today=now.date(); season=today.year if today.month>=9 else today.year-1
     labels=['每日賽程與預測','傷兵中心','球員搜尋','模型評估','Elo 排名','預測紀錄','公開賠率 API 比較']
-    page=st.radio('功能選擇',labels[:6],index=0,horizontal=True,label_visibility='collapsed')
+    page=st.radio('功能選擇',labels[:6]+['每節走勢（研究）'],index=0,horizontal=True,label_visibility='collapsed')
+    if page=='每節走勢（研究）':
+        st.subheader('NBA 每節走勢')
+        st.info('逐節模型仍在研究驗收；資料展示授權及網站回歸測試完成前，不提供逐節數據或預測。')
+        st.caption('計劃支援 Q1–Q4、主客場、近5／10場及上下半場統計。')
+        return
     if page==labels[5]:
         st.info('Beta 預測紀錄及永久儲存暫停。'); return
     if not key: st.info('請設定 BALLDONTLIE API Key。'); return
