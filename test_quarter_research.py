@@ -22,5 +22,14 @@ class QuarterTests(unittest.TestCase):
         self.assertEqual(predict(rows,1,2,t),((25,20),)*4)
         self.assertIsNone(predict(rows[:4],1,2,t))
 
+    def test_timezone_and_embargo(self):
+        t=datetime(2026,12,1,1,tzinfo=timezone.utc)
+        rows=[(1,t-timedelta(hours=2),1,2,(99,)*4,(99,)*4),
+              (2,t-timedelta(days=2),1,2,(25,)*4,(20,)*4)]
+        self.assertEqual(team_stats(rows,1,t)["n"],1)
+        self.assertEqual(team_stats(rows,1,t.astimezone(timezone(timedelta(hours=8))))["for"],(25,25,25,25,50,50))
+        with self.assertRaises(ValueError):
+            team_stats(rows,1,t.replace(tzinfo=None))
+
 if __name__=="__main__":
     unittest.main()
