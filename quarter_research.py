@@ -1,5 +1,5 @@
 """Quarter research only; no database or network writes."""
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from statistics import mean
 
 def parse_game(g, season):
@@ -27,8 +27,10 @@ def parse_game(g, season):
         return None
 
 def team_stats(rows, team, cutoff, venue=None, limit=None):
-    # Conservative prior-calendar-day cutoff avoids same-day unfinished games.
-    games = sorted((r for r in rows if r[1].date()<cutoff.date() and team in r[2:4] and (venue is None or r[2 if venue=="home" else 3]==team)),key=lambda r:r[1])
+    # UTC prior-day cutoff plus 12-hour embargo reduces unfinished-game leakage.
+    if cutoff.tzinfo is None:
+        raise ValueError('Timezone-aware cutoff required')
+    games = sorted((r for r in rows if r[1].astimezone(timezone.utc).date()<cutoff.astimezone(timezone.utc).date() and r[1]<=cutoff-timedelta(hours=12) and team in r[2:4] and (venue is None or r[2 if venue=="home" else 3]==team)),key=lambda r:r[1])
     if limit is not None:
         games=games[-limit:]
     if not games:
