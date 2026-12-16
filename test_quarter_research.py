@@ -22,6 +22,25 @@ class QuarterTests(unittest.TestCase):
         self.assertEqual(predict(rows,1,2,t),((25,20),)*4)
         self.assertIsNone(predict(rows[:4],1,2,t))
 
+    def test_venue_rolling_windows_and_halves(self):
+        base=datetime(2026,11,1,tzinfo=timezone.utc)
+        rows=[]
+        for i in range(12):
+            home=1 if i%2==0 else 2
+            away=2 if home==1 else 1
+            hs=(10+i,20+i,30+i,40+i)
+            aws=(5,6,7,8)
+            rows.append((i,base+timedelta(days=i),home,away,hs,aws))
+        cutoff=base+timedelta(days=20)
+        home_only=team_stats(rows,1,cutoff,venue="home")
+        self.assertEqual(home_only["n"],6)
+        self.assertEqual(home_only["for"][:4],tuple(sum(r[4][q] for r in rows if r[2]==1)/6 for q in range(4)))
+        last5=team_stats(rows,1,cutoff,limit=5)
+        self.assertEqual(last5["n"],5)
+        self.assertEqual(last5["for"][4],last5["for"][0]+last5["for"][1])
+        self.assertEqual(last5["for"][5],last5["for"][2]+last5["for"][3])
+        self.assertEqual(team_stats(rows,1,cutoff,limit=10)["n"],10)
+
     def test_timezone_and_embargo(self):
         t=datetime(2026,12,1,1,tzinfo=timezone.utc)
         rows=[(1,t-timedelta(hours=2),1,2,(99,)*4,(99,)*4),
