@@ -41,6 +41,34 @@ class QuarterTests(unittest.TestCase):
         self.assertEqual(last5["for"][5],last5["for"][2]+last5["for"][3])
         self.assertEqual(team_stats(rows,1,cutoff,limit=10)["n"],10)
 
+
+    def test_prediction_suppressed_for_missing_team_history(self):
+        t=datetime(2026,12,10,tzinfo=timezone.utc)
+        rows=[(i,t-timedelta(days=i+1),1,2,(25,)*4,(20,)*4) for i in range(4)]
+        self.assertIsNone(predict(rows,1,2,t))
+        rows.append((5,t-timedelta(days=5),3,4,(25,)*4,(20,)*4))
+        self.assertIsNone(predict(rows,1,3,t))
+
+    def test_no_same_day_or_embargoed_game_leakage(self):
+        t=datetime(2026,12,10,20,tzinfo=timezone.utc)
+        rows=[
+            (1,t-timedelta(hours=3),1,2,(40,)*4,(40,)*4),
+            (2,t-timedelta(days=1),1,2,(22,)*4,(20,)*4),
+        ]
+        stats=team_stats(rows,1,t)
+        self.assertEqual(stats["n"],1)
+        self.assertEqual(stats["for"],(22,22,22,22,44,44))
+
+    def test_overtime_included_in_final_score_validation(self):
+        g=dict(id=7,season=2026,status="Final",datetime="2026-11-01T00:00:00Z",
+               home_team={"id":1},visitor_team={"id":2},
+               home_team_score=105,visitor_team_score=96,
+               home_q1=25,home_q2=25,home_q3=25,home_q4=25,home_ot1=5,
+               visitor_q1=24,visitor_q2=24,visitor_q3=24,visitor_q4=24)
+        self.assertIsNotNone(parse_game(g,2026))
+        g["home_ot1"]=None
+        self.assertIsNone(parse_game(g,2026))
+
     def test_timezone_and_embargo(self):
         t=datetime(2026,12,1,1,tzinfo=timezone.utc)
         rows=[(1,t-timedelta(hours=2),1,2,(99,)*4,(99,)*4),
