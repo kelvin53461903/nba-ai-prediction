@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from quarter_backtest import evaluate
+from quarter_provenance import stamp_observed, provenance_report
 
 def collect(season, key, fetch=None, sleep=time.sleep):
     if not key:
@@ -27,7 +28,7 @@ def collect(season, key, fetch=None, sleep=time.sleep):
         page = fetch(dict(params))
         if not isinstance(page.get("data"), list) or not isinstance(page.get("meta"), dict):
             raise ValueError("Invalid API page")
-        games.extend(page["data"])
+        games.extend(stamp_observed(page["data"], datetime.now(timezone.utc)))
         cursor = page["meta"].get("next_cursor")
         if cursor is None:
             return games
@@ -44,7 +45,7 @@ def main():
     games = collect(season, os.environ.get("BDL_API_KEY"))
     finals = [g for g in games if str(g.get("status", "")).lower().startswith("final")]
     report = evaluate(finals, season)
-    report.update(season=season, fetched_at=now.isoformat(), fetched_records=len(games), final_records=len(finals))
+    report.update(season=season, fetched_at=now.isoformat(), fetched_records=len(games), final_records=len(finals), provenance=provenance_report(games))
     print(json.dumps(report, sort_keys=True))
     if report["teams"] != 30 or not report["evaluated_games"] or report["rejected_records"]:
         raise SystemExit("Coverage or validation gate failed")
