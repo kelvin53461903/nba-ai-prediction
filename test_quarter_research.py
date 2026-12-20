@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 from quarter_research import parse_game, team_stats, predict
+from quarter_provenance import stamp_observed, provenance_report
 
 class QuarterTests(unittest.TestCase):
     def test_validation(self):
@@ -68,6 +69,22 @@ class QuarterTests(unittest.TestCase):
         self.assertIsNotNone(parse_game(g,2026))
         g["home_ot1"]=None
         self.assertIsNone(parse_game(g,2026))
+
+
+    def test_observation_provenance_is_not_backdated(self):
+        now=datetime(2026,12,21,1,0,tzinfo=timezone.utc)
+        games=stamp_observed([{"id":1},{"id":2}],now)
+        report=provenance_report(games)
+        self.assertEqual(report["observed_at_records"],2)
+        self.assertEqual(report["missing_observed_at_records"],0)
+        self.assertFalse(report["historical_first_seen_available"])
+        self.assertFalse(report["retrospective_causal_backtest_supported"])
+
+    def test_missing_and_invalid_observation_timestamps_are_reported(self):
+        report=provenance_report([{"id":1},{"id":2,"__observed_at":"not-a-date"},
+                                  {"id":3,"__observed_at":"2026-12-21T01:00:00"}])
+        self.assertEqual(report["missing_observed_at_records"],1)
+        self.assertEqual(report["invalid_observed_at_records"],2)
 
     def test_timezone_and_embargo(self):
         t=datetime(2026,12,1,1,tzinfo=timezone.utc)
