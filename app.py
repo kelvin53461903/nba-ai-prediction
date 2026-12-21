@@ -384,6 +384,10 @@ def dashboard():
                 rows,history_time=shared_history(season); model=train(rows)
         except Exception as e: error=str(e)
         if error and page!=labels[0]: st.warning('模型暫不可用：'+error)
+    # BETA_MODEL_FAIL_CLOSED: the historical model is research-only until prospective validation is complete.
+    # Keep the model evaluation page available, but never publish unvalidated pre-game predictions in Beta.
+    if page == labels[0]:
+        model = None
     from cloud_accuracy import load, settle, probabilities
     from odds_api import load_snapshot, match_event, best_market, home_spread, total_market
     public_odds=None  # Beta: market data redistribution permission not verified
@@ -398,6 +402,7 @@ def dashboard():
         except Exception as e:
             st.warning('Pinnacle 雲端快照讀取／結算失敗：'+str(e))
     if page==labels[0]:
+        st.info('V8.0 Beta：賽前預測模型尚未完成前瞻性驗收，暫停公開獨贏、比分、讓分及大小分預測；本頁保留賽程、比分、隊名及 Logo。')
         if error: st.warning('模型暫不可用：'+error+'。請先確認 GitHub Actions 已完成背景歷史資料發布。')
         if model: st.caption(f'歷史資料截至 {model[6]}（美東賽事日期）；讀取時間 {history_time}；預測只使用賽前資料')
         if not games: st.info('該日期沒有已取得的賽事。')
