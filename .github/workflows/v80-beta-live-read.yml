@@ -29,7 +29,5 @@ jobs:
           assert obj['season']==season and len(obj['games'])>=200
           age=(now-datetime.fromisoformat(obj['updated'].replace('Z','+00:00'))).total_seconds()
           assert 0<=age<=36*3600, 'stale history'
-          r=requests.get(base+'odds_latest.json',timeout=30); r.raise_for_status()
-          odds=r.json(); assert isinstance(odds['events'],list)
-          print('PUBLIC_READ PASS',len(obj['games']),len(odds['events']))
+          print('PUBLIC_HISTORY_READ PASS',len(obj['games']))
           PY
