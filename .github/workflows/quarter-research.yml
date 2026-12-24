@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest -v test_quarter_research test_quarter_backtest
+      - run: python -m unittest -v test_quarter_research test_quarter_backtest test_quarter_collect
