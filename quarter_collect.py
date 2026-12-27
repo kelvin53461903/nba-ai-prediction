@@ -65,13 +65,20 @@ def main():
     previous = load_observations(store_path)
     observations = merge_observations(previous, games)
     save_observations(store_path, observations)
-    report = evaluate(observations, season)
+    # Keep all lifecycle snapshots in the store, but only completed games are
+    # eligible targets/history rows for the score-based causal backtest.
+    completed_observations = [
+        g for g in observations
+        if str(g.get("status", "")).lower().startswith("final")
+    ]
+    report = evaluate(completed_observations, season)
     report.update(
         season=season,
         fetched_at=now.isoformat(),
         fetched_records=len(games),
         final_records=len(finals),
         observation_snapshots=len(observations),
+        completed_observation_snapshots=len(completed_observations),
         provenance=provenance_report(observations),
         backtest_status="available" if report["evaluated_games"] else "insufficient_causal_observations",
     )
