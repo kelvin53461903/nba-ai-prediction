@@ -18,6 +18,8 @@ def _observed_at(game):
 
 
 def evaluate(games, season):
+    # Repeated daily snapshots are expected. Keep the earliest valid observation
+    # of each completed game's unchanged scoreline; reject conflicting scores.
     rows = {}
     rejected = 0
     missing_provenance = 0
@@ -33,17 +35,20 @@ def evaluate(games, season):
             continue
         gid, tip, *rest = row
         row = (gid, tip.astimezone(timezone.utc), *rest)
-        if gid in rows and rows[gid] != (row, observed):
-            raise ValueError("Conflicting duplicate game")
-        rows[gid] = (row, observed)
+        if gid in rows:
+            previous_row, previous_observed = rows[gid]
+            if previous_row != row:
+                raise ValueError("Conflicting duplicate game")
+            if observed < previous_observed:
+                rows[gid] = (row, observed)
+        else:
+            rows[gid] = (row, observed)
 
     ordered = sorted(rows.values(), key=lambda item: (item[0][1], item[0][0]))
     errors = [[] for _ in range(4)]
     skipped = 0
     for target, _target_observed in ordered:
         _, tip, home, away, hs, aws = target
-        # Historical data is eligible only if this project had actually observed
-        # it before the target game tipped off. Batch-downloaded old scores fail.
         history = [row for row, observed in ordered
                    if row[1] < tip and observed <= tip]
         estimate = predict(history, home, away, tip)
