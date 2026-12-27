@@ -2,7 +2,14 @@ name: Quarter live coverage audit
 on:
   push:
     branches: [quarter-analysis-test]
-    paths: [quarter_collect.py, quarter_research.py, quarter_backtest.py, .github/workflows/quarter-live-audit.yml]
+    paths:
+      - quarter_collect.py
+      - quarter_research.py
+      - quarter_backtest.py
+      - quarter_provenance.py
+      - quarter_observations.py
+      - test_quarter_observations.py
+      - .github/workflows/quarter-live-audit.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,13 +19,26 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest -v test_quarter_research test_quarter_backtest test_quarter_collect
+      - name: Restore prior observation snapshots
+        uses: actions/cache/restore@v4
+        with:
+          path: .quarter_observations
+          key: quarter-observations-${{ github.run_id }}
+          restore-keys: |
+            quarter-observations-
+      - run: python -m unittest -v test_quarter_research test_quarter_backtest test_quarter_collect test_quarter_observations
       - run: python quarter_collect.py
         env:
           BDL_API_KEY: ${{ secrets.BDL_API_KEY }}
+      - name: Save observation snapshots
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: .quarter_observations
+          key: quarter-observations-${{ github.run_id }}
