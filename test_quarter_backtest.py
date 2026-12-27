@@ -32,6 +32,12 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaluate(self.games+[altered],2026)
 
+    def test_repeated_daily_snapshot_uses_earliest_observation(self):
+        later = dict(self.games[0], __observed_at="2026-12-28T00:00:00+00:00")
+        result = evaluate(self.games + [later], 2026)
+        self.assertEqual(result["valid_games"], 6)
+        self.assertEqual(result["evaluated_games"], 1)
+
     def test_missing_and_same_day(self):
         games=[dict(g,datetime=self.games[0]["datetime"],
                     __observed_at=self.games[0]["__observed_at"]) for g in self.games]
@@ -42,8 +48,6 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["quarter_mae"],[None]*4)
 
     def test_batch_downloaded_history_is_not_backtest_eligible(self):
-        # All historical games were observed after their own tips, in one batch.
-        # None may be used as pre-game information for another retrospective target.
         start=datetime(2026,10,20,tzinfo=timezone.utc)
         batch_time=datetime(2026,12,24,tzinfo=timezone.utc)
         games=[fixture(i,start+timedelta(days=i),observed_offset=batch_time-(start+timedelta(days=i)))
