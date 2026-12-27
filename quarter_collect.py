@@ -1,4 +1,4 @@
-"""Read-only free Games API audit. Never publish raw data or credentials."""
+"""Read-only free Games API audit with append-only observation history."""
 import json
 import os
 import time
@@ -8,14 +8,11 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from quarter_backtest import evaluate
 from quarter_provenance import stamp_observed, provenance_report
+from quarter_observations import load_observations, merge_observations, save_observations
 
 
 def coverage_gate(report):
-    """Validate feed coverage separately from causal backtest availability.
-
-    A one-time historical download must not be forced to produce a causal MAE:
-    its observation timestamps are necessarily after historical tip-offs.
-    """
+    """Validate feed coverage separately from causal backtest availability."""
     return (
         report.get("teams") == 30
         and report.get("fetched_records", 0) > 0
@@ -62,13 +59,20 @@ def main():
     season = now.year if now.month >= 10 else now.year - 1
     games = collect(season, os.environ.get("BDL_API_KEY"))
     finals = [g for g in games if str(g.get("status", "")).lower().startswith("final")]
-    report = evaluate(finals, season)
+    store_path = os.environ.get(
+        "QUARTER_OBSERVATIONS", ".quarter_observations/observations.json"
+    )
+    previous = load_observations(store_path)
+    observations = merge_observations(previous, games)
+    save_observations(store_path, observations)
+    report = evaluate(observations, season)
     report.update(
         season=season,
         fetched_at=now.isoformat(),
         fetched_records=len(games),
         final_records=len(finals),
-        provenance=provenance_report(games),
+        observation_snapshots=len(observations),
+        provenance=provenance_report(observations),
         backtest_status="available" if report["evaluated_games"] else "insufficient_causal_observations",
     )
     print(json.dumps(report, sort_keys=True))
