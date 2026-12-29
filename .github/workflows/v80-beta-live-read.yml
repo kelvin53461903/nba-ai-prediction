@@ -23,7 +23,7 @@ jobs:
           from datetime import datetime, timezone
           now=datetime.now(timezone.utc)
           season=now.year if now.month>=9 else now.year-1
-          base='https://raw.githubusercontent.com/kelvin53461903/nba-ai-prediction/main/data/'
+          base='https://raw.githubusercontent.com/kelvin53461903/nba-ai-prediction/v8.0-beta/data/'
           r=requests.get(base+f'history_{season}.json.gz',timeout=30); r.raise_for_status()
           obj=json.loads(gzip.decompress(r.content))
           assert obj['season']==season and len(obj['games'])>=200
