@@ -46,7 +46,7 @@ def shared_history(season):
     Never silently treat stale current-season data as current.
     """
     url = (f'https://raw.githubusercontent.com/kelvin53461903/'
-           f'nba-ai-prediction/main/data/history_{season}.json.gz')
+           f'nba-ai-prediction/v8.0-beta/data/history_{season}.json.gz')
     r = requests.get(url, timeout=25, headers={'Cache-Control': 'no-cache'})
     if r.status_code != 200:
         raise ValueError(f'背景歷史資料尚未發布 (HTTP {r.status_code})')
