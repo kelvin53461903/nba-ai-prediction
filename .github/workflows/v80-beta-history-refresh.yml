@@ -1,5 +1,10 @@
 name: V8.0 Beta refresh public history
 on:
+  push:
+    branches: [v8.0-beta]
+    paths:
+      - 'refresh_beta_history.py'
+      - '.github/workflows/v80-beta-history-refresh.yml'
   schedule:
     - cron: '30 0 * * *'
   workflow_dispatch:
