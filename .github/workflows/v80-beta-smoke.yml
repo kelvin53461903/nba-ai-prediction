@@ -2,6 +2,11 @@ name: V8.0 Beta smoke test
 on:
   push:
     branches: [v8.0-beta]
+    paths:
+      - 'app.py'
+      - 'requirements.txt'
+      - 'data/history_*.json.gz'
+      - '.github/workflows/v80-beta-*.yml'
   pull_request:
     branches: [main]
 permissions:
