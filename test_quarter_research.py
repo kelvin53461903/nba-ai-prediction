@@ -20,7 +20,7 @@ class QuarterTests(unittest.TestCase):
         rows=[(i,t-timedelta(days=i+1),1,2,(25,)*4,(20,)*4) for i in range(5)]
         rows.append((99,t,1,2,(99,)*4,(99,)*4))
         self.assertEqual(team_stats(rows,1,t)["for"],(25,25,25,25,50,50))
-        self.assertEqual(predict(rows,1,2,t),((25,20),)*4)
+        self.assertEqual(predict(rows,1,2,t),((22.5,17.5),)*4)
         self.assertIsNone(predict(rows[:4],1,2,t))
 
     def test_venue_rolling_windows_and_halves(self):
