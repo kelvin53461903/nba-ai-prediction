@@ -84,8 +84,9 @@ def predict(rows, home, away, cutoff):
     for start in (0, 2):
         h_raw = [((h["for"][i] + a["against"][i]) / 2) for i in range(start, start + 2)]
         a_raw = [((a["for"][i] + h["against"][i]) / 2) for i in range(start, start + 2)]
-        h_target = (h["for"][start + 4] + a["against"][start + 4]) / 2
-        a_target = (a["for"][start + 4] + h["against"][start + 4]) / 2
+        half_index = 4 if start == 0 else 5
+        h_target = (h["for"][half_index] + a["against"][half_index]) / 2
+        a_target = (a["for"][half_index] + h["against"][half_index]) / 2
         h_scale = h_target / sum(h_raw) if sum(h_raw) > 0 else 1.0
         a_scale = a_target / sum(a_raw) if sum(a_raw) > 0 else 1.0
         result.extend((h_raw[j] * h_scale, a_raw[j] * a_scale) for j in range(2))
